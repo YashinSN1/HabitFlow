@@ -1,189 +1,234 @@
-import { useState, useEffect } from "react";
-import Habit from "./Habit.jsx";
-import React from "react";
-import assets from "@/assets/assets.js";
-import api from "../../api/api";
-import PhoneCalander from "./PhoneCalander.jsx";
-import ToggleHabitType from "./ToggleHabitType.jsx";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import { DateTime } from "luxon";
+import { Check, Clock, Edit3, Plus, RefreshCw, Sparkles, X } from "lucide-react";
+import api from "../../api/api";
+import Habit, { PRIORITY_TIERS } from "./Habit.jsx";
+import { demoStorage } from "../../utils/demoStorage.js";
+
+function getHabitCues(habit) {
+  const list = [];
+  if (habit?.cueText) list.push(habit.cueText);
+  if (Array.isArray(habit?.extraCues)) {
+    for (const c of habit.extraCues) {
+      if (c && c.trim() && !list.includes(c.trim())) list.push(c.trim());
+    }
+  }
+  return list;
+}
 
 function Hero() {
+  const { demoMode, handleExitDemo } = useOutletContext() || {
+    demoMode: false,
+    handleExitDemo: () => {},
+  };
+
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const todayIso = DateTime.now().setZone(timezone).toISODate();
+  const todayRef = useRef(null);
+
   const [HabitMode, SetHabitMode] = useState("");
   const [AllHabits, SetAllHabits] = useState([]);
   const [HabitId, SetHabitId] = useState("");
-  const [todayDate, setTodayDate] = useState(
-    () => new Date().toISOString().split("T")[0],
-  );
-  let [HabitTrackData, SetHabitTrackData] = useState({});
-  let [isLoading, SetIsLoading] = useState({});
-  let [isCurrentDay, SetIsCurrentDay] = useState(false);
-  let [typeToggle, SetTypeToggle] = useState(false);
-  let [IsCreateOrEdit, SetIsCreateOrEdit] = useState(false);
-  const handleCurentDay = (isCurrent) => {
-    SetIsCurrentDay(isCurrent);
+  const [selectedDay, setSelectedDay] = useState(todayIso);
+  const [HabitTrackData, SetHabitTrackData] = useState({});
+  const [isLoading, SetIsLoading] = useState({});
+  const [IsCreateOrEdit, SetIsCreateOrEdit] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [cueIndexByHabit, setCueIndexByHabit] = useState({});
+  const [cueDrafts, setCueDrafts] = useState({});
+
+  const [HabitData, SetHabitData] = useState({
+    HabitId: "",
+    title: "",
+    description: "",
+    priority: "growth",
+    cueText: "",
+    extraCues: [],
+    isCuePermanent: true,
+    frequency: {
+      frequencyType: "Daily",
+      days: [],
+      months: { DaysInMonths: [] },
+    },
+    habitType: "Time Bound",
+    duration: { value: 30, unit: "minutes" },
+    reminder: false,
+  });
+
+  const showToast = (text, tone = "sage") => {
+    setNotice({ text, tone });
+    setTimeout(() => setNotice(null), 3200);
   };
 
+  
+  const allDays = useMemo(() => {
+    const currentDate = DateTime.now().setZone(timezone);
+    const pastDays = [];
+    for (let i = 14; i >= 0; i--) {
+      const d = currentDate.minus({ days: i });
+      pastDays.push({
+        date: d.toISODate(),
+        dayNumber: d.day,
+        weekday: d.toFormat("ccc"),
+        locked: false,
+      });
+    }
 
+    const futureDays = [];
+    for (let i = 1; i <= 6; i++) {
+      const d = currentDate.plus({ days: i });
+      futureDays.push({
+        date: d.toISODate(),
+        dayNumber: d.day,
+        weekday: d.toFormat("ccc"),
+        locked: true,
+      });
+    }
 
+    return [...pastDays, ...futureDays];
+  }, [timezone]);
 
   useEffect(() => {
-    const fetchHabits = async () => {
-      try {
-        const GetHabit = await api.get("/api/app/habits");
+    todayRef.current?.scrollIntoView({
+      behavior: "auto",
+      inline: "center",
+      block: "nearest",
+    });
+  }, []);
 
-
-        if (GetHabit.data.success && GetHabit.data.habits.length > 0) {
-          console.log("Fetched Habits:", GetHabit.data.habits);
-        }
-
-        SetAllHabits(GetHabit.data.habits);
-
-
-      } catch (error) {
-        console.error("Error fetching habits:", error.message);
-        console.log("Error fetching habits");
+  const fetchTrackDataForDay = useCallback(
+    async (dayIso) => {
+      if (demoMode) {
+        SetHabitTrackData(demoStorage.getDayTracking(dayIso));
+        return;
       }
-    };
 
-
-    const fetchTrackData = async () => {
       try {
-        const getTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const response = await api.get("/api/app/habit/tracking", {
-          params: {
-            timezone: getTimezone,
-          },
+          params: { selectedDay: dayIso, timezone },
         });
 
         if (response.data.success) {
-          const trackingData = response.data.TrackData;
           const trackDataMap = {};
-          trackingData.forEach((item) => {
-            if (!item._id) {
-              console.warn("Skipping orphaned tracking record:", item._id);
-              return;
-            }
-
-            trackDataMap[item.habitId._id] = item;
-            console.log(trackDataMap);
+          response.data.TrackData.forEach((item) => {
+            const hId = item?.habitId?._id || item?.habitId;
+            if (!hId) return;
+            trackDataMap[hId] = item;
           });
-          console.log("Fetched Tracking Data:", trackDataMap);
           SetHabitTrackData(trackDataMap);
-        } else {
-          const HabitId = response.data?.habitId;
-          deleteHabit(HabitId);
         }
       } catch (error) {
-        if (error.response) {
-          console.log("Status:", error.response.status);
-          console.log("Backend Message:", error.response.data.message);
-          console.log("Full Backend Data:", error.response.data);
-        } else if (error.request) {
-          console.log(
-            "No response received from server. Check your backend/proxy.",
-          );
-        } else {
-          console.log("Error setting up request:", error.message);
-        }
+        if (error.response?.status === 401) return;
+        console.error("Error fetching tracking data:", error.response?.data || error.message);
       }
-    };
+    },
+    [timezone, demoMode]
+  );
 
+  const fetchHabits = useCallback(async () => {
+    if (demoMode) {
+      SetAllHabits(demoStorage.getHabits());
+      return;
+    }
+
+    try {
+      const GetHabit = await api.get("/api/app/habits");
+      SetAllHabits(Array.isArray(GetHabit.data?.habits) ? GetHabit.data.habits : []);
+    } catch (error) {
+      if (error.response?.status === 401) {
+        SetAllHabits([]);
+        return;
+      }
+      console.error("Error fetching habits:", error.message);
+      SetAllHabits([]);
+    }
+  }, [demoMode]);
+
+  useEffect(() => {
     fetchHabits();
-    fetchTrackData();
-  }, []);
+  }, [fetchHabits]);
 
-  let CancelMode = () => {
+  useEffect(() => {
+    fetchTrackDataForDay(selectedDay);
+  }, [selectedDay, fetchTrackDataForDay]);
+
+  const ResetHabitData = () => {
+    SetHabitData({
+      HabitId: "",
+      title: "",
+      description: "",
+      priority: "growth",
+      cueText: "",
+      extraCues: [],
+      isCuePermanent: true,
+      frequency: {
+        frequencyType: "Daily",
+        days: [],
+        months: { DaysInMonths: [] },
+      },
+      habitType: "Time Bound",
+      duration: { value: 30, unit: "minutes" },
+      reminder: false,
+    });
+  };
+
+  const CancelMode = () => {
     SetHabitMode("");
     ResetHabitData();
     SetHabitId("");
   };
 
-  let [HabitData, SetHabitData] = React.useState({
-    HabitId: "",
-    title: "",
-    description: "",
-    category: {
-      icon: "",
-      name: "",
-    },
-    priority: "",
-    frequency: {
-      frequencyType: "",
-      days: [],
-      months: {
-        DaysInMonths: [],
-      },
-    },
+  const handleHabitClick = (habitId) => {
+    const getHabit = AllHabits.find((habit) => habit._id === habitId);
+    if (getHabit) {
+      SetHabitId(habitId);
+      SetHabitData({
+        ...getHabit,
+        priority: getHabit.priority || "growth",
+        cueText: getHabit.cueText || "",
+        extraCues: Array.isArray(getHabit.extraCues) ? getHabit.extraCues : [],
+        isCuePermanent: getHabit.isCuePermanent !== false,
+        duration: getHabit.duration || { value: 30, unit: "minutes" },
+      });
+      SetHabitMode("Edit");
+    }
+  };
 
-    habitType: "",
-    duration: {
-      value: 2,
-      unit: "minutes",
-    },
-    reminder: false,
-  });
-
-  console.log("HabitData:", HabitData.habitType);
-  console.log("HabitData:", HabitData.duration);
-  console.log("HabitData:", HabitData)
-  console.log("habitMode:", HabitMode);
   const toggleStatus = async (habitId) => {
     if (isLoading[habitId]) return;
 
     const currentStatus = HabitTrackData[habitId]?.status || "pending";
-    let HabitData = AllHabits.find((habit) => habit._id === habitId);
-    console.log("HabitData for habitId", habitId, ":", HabitData.duration);
-    let newStatus;
+    const habitItem = AllHabits.find((h) => h._id === habitId);
+    if (!habitItem) return;
 
-    if (currentStatus === "pending") {
-      newStatus = "completed";
-    } else if (currentStatus === "completed") {
-      newStatus = "skipped";
-    } else {
-      newStatus = "pending";
+    const newStatus = currentStatus === "completed" ? "pending" : "completed";
+
+    if (demoMode) {
+      demoStorage.setDayStatus(selectedDay, habitItem, newStatus);
+      SetHabitTrackData(demoStorage.getDayTracking(selectedDay));
+      return;
     }
-
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-    const localDate = DateTime.now()
-      .setZone(timezone)
-      .toISODate();
 
     SetIsLoading((prev) => ({ ...prev, [habitId]: true }));
 
     const trackHabitPayload = {
       status: newStatus,
-      date: localDate,
-      timezone: timezone,
+      date: selectedDay,
+      timezone,
       type: "log",
-      habitType: HabitData.habitType,
+      habitType: habitItem.habitType || "Time Bound",
+      duration: habitItem.duration || { value: 30, unit: "minutes" },
     };
 
-    if (newStatus === "completed" && HabitData.habitType === "Time Bound") {
-      trackHabitPayload.duration = HabitData.duration;
-    } else {
-      trackHabitPayload.duration = {
-        value: 2,
-        unit: "minutes"
-      };
-    }
-
     try {
-
       const response = await api.patch(
         `/api/app/habit/updateTracking/${habitId}`,
         trackHabitPayload,
-        {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
+        { headers: { "Content-Type": "application/json" } }
       );
 
-
       if (response.data.success) {
-        console.log(response.data);
-
         SetHabitTrackData((prev) => ({
           ...prev,
           [habitId]: {
@@ -193,32 +238,25 @@ function Hero() {
         }));
       }
     } catch (error) {
-      console.error(
-        "Error updating tracking data:",
-        error.response?.data || error
-      );
+      console.error("Error updating tracking data:", error.response?.data || error);
+      showToast("Could not update habit status.", "amber");
     } finally {
-      SetIsLoading((prev) => ({
-        ...prev,
-        [habitId]: false,
-      }));
+      SetIsLoading((prev) => ({ ...prev, [habitId]: false }));
     }
   };
 
-  const createTrackData = async (habitId, status) => {
+  const createTrackData = async (habitId, status, habitPayload) => {
     try {
       const response = await api.post(
         `/api/app/habit/createTracking/${habitId}`,
         {
-          date: todayDate,
-          type: "create",
-          status: status,
-          habitType: HabitData.habitType,
-          duration: HabitData.duration,
+          date: todayIso,
+          type: "log",
+          status,
+          habitType: habitPayload.habitType || "Time Bound",
+          duration: habitPayload.duration || { value: 30, unit: "minutes" },
         },
-        {
-          headers: { "Content-Type": "application/json" },
-        },
+        { headers: { "Content-Type": "application/json" } }
       );
 
       if (response.data.success) {
@@ -226,265 +264,477 @@ function Hero() {
           ...prev,
           [habitId]: response.data.TrackData,
         }));
-
         return true;
-      } else {
-        deleteHabit(habitId);
-        console.log("Failed to create/update tracking data");
       }
     } catch (error) {
-      console.error("Error creating/updating tracking data:", error.response);
+      console.error("Error creating tracking data:", error.response?.data || error);
     }
+    return false;
   };
 
-  let ResetHabitData = () => {
-    SetHabitData({
-      HabitId: "",
-      title: "",
-      description: "",
-      category: {
-        icon: "",
-        name: "",
-      },
-      priority: "",
-      frequency: {
-        frequencyType: "",
-        days: [],
-        months: {
-          DaysInMonths: [],
-        },
-      },
-      habitType: "",
+  const createHabit = async () => {
+    if (!HabitData.title.trim()) {
+      showToast("Title is required.", "amber");
+      return;
+    }
+
+    const habitPayload = {
+      title: HabitData.title.trim(),
+      description: HabitData.description || "",
+      priority: String(HabitData.priority || "growth"),
+      cueText: (HabitData.cueText || "").trim(),
+      extraCues: Array.isArray(HabitData.extraCues) ? HabitData.extraCues : [],
+      isCuePermanent: HabitData.isCuePermanent !== false,
+      frequency: { frequencyType: "Daily", days: [], months: { DaysInMonths: [] } },
+      habitType: "Time Bound",
+      reminder: false,
       duration: {
-        value: 2,
+        value: Math.max(20, Number(HabitData.duration?.value) || 30),
         unit: "minutes",
       },
-      reminder: false,
-    });
-  };
+    };
 
-  const onCreate = () => {
-    SetHabitMode("Create");
-  };
+    if (demoMode) {
+      const created = { ...habitPayload, _id: `demo-${Date.now()}` };
+      const next = [...AllHabits, created];
+      demoStorage.saveHabits(next);
+      demoStorage.setDayStatus(selectedDay, created, "pending");
+      SetAllHabits(next);
+      SetHabitTrackData(demoStorage.getDayTracking(selectedDay));
+      CancelMode();
+      showToast("Habit created (Local Demo).");
+      return;
+    }
 
-  let handleHabitClick = (habitId) => {
-    SetHabitMode("Edit");
-
-    let getHabit = AllHabits.find((habit) => habit._id === habitId);
-
-    if (getHabit) {
-      SetHabitData({
-        ...getHabit,
+    try {
+      const response = await api.post("/api/app/newhabit", habitPayload, {
+        headers: { "Content-Type": "application/json" },
       });
-    }
-  };
-
-  let createHabit = async () => {
-    if (HabitData.title === "" || HabitData.category === "") {
-      return alert(`Title and Category are required fields.`);
-    }
-
-    try {
-      const habitPayload = {
-        title: HabitData?.title,
-        description: HabitData?.description,
-        category: HabitData?.category,
-        priority: HabitData?.priority,
-        frequency: HabitData?.frequency,
-        habitType: HabitData?.habitType,
-        reminder: HabitData?.reminder,
-      };
-
-      if (HabitData?.habitType === "Time Bound") {
-        habitPayload.duration = HabitData?.duration;
-      } else {
-        habitPayload.duration = {
-          value: 2,
-          unit: "minutes"
-        };
-      }
-
-      const response = await api.post(
-        "/api/app/newhabit",
-        habitPayload,
-        {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
 
       if (response.data.success) {
-        let TrackData = createTrackData(response.data.Habit._id, "pending");
-
-        if (TrackData) {
-          alert("Habit Created Successfully");
-        }
-
-        const ressponseHabit = response.data.Habit;
-
-        SetAllHabits((prev) => [...prev, ressponseHabit]);
-
-        console.log(response.data.Habit._id);
-
-        ResetHabitData();
+        const created = response.data.Habit;
+        await createTrackData(created._id, "pending", habitPayload);
+        SetAllHabits((prev) => [...prev, created]);
         CancelMode();
+        showToast("Habit created in MongoDB.");
       }
-
     } catch (error) {
-      console.error("Error response:", error.response);
+      console.error("Error creating habit:", error.response?.data || error);
+      showToast(
+        error.response?.data?.message || "Sign in to save habits to MongoDB.",
+        "amber"
+      );
     }
   };
 
-  let editInBackend = async () => {
+  const editHabit = async () => {
     if (!HabitId) return;
 
-    try {
-      let response = await api.patch(`/api/app/habits/${HabitId}`, HabitData);
+    const payload = {
+      title: HabitData.title.trim(),
+      description: HabitData.description || "",
+      priority: String(HabitData.priority || "growth"),
+      cueText: (HabitData.cueText || "").trim(),
+      extraCues: Array.isArray(HabitData.extraCues) ? HabitData.extraCues : [],
+      isCuePermanent: HabitData.isCuePermanent !== false,
+      frequency: HabitData.frequency || { frequencyType: "Daily", days: [], months: { DaysInMonths: [] } },
+      habitType: "Time Bound",
+      reminder: false,
+      duration: {
+        value: Math.max(20, Number(HabitData.duration?.value) || 30),
+        unit: "minutes",
+      },
+    };
 
+    if (demoMode) {
+      const next = AllHabits.map((h) => (h._id === HabitId ? { ...h, ...payload } : h));
+      demoStorage.saveHabits(next);
+      SetAllHabits(next);
+      SetHabitTrackData(demoStorage.getDayTracking(selectedDay));
+      CancelMode();
+      showToast("Habit updated (Local Demo).");
+      return;
+    }
+
+    try {
+      const response = await api.patch(`/api/app/habits/${HabitId}`, payload);
       if (response.data.success) {
-        alert("Habit Updated Successfully");
-      } else {
-        alert("Failed to update habit");
+        const updated = response.data.Habit || { ...HabitData, ...payload, _id: HabitId };
+        SetAllHabits((prev) => prev.map((h) => (h._id === HabitId ? updated : h)));
+        CancelMode();
+        showToast("Habit updated.");
       }
     } catch (error) {
-      console.error("Error updating habit:", error.response);
-      alert("Error updating habit");
+      console.error("Error updating habit:", error.response?.data || error);
+      showToast("Error updating habit.", "amber");
     }
   };
 
-  let editHabit = async () => {
-    if (!HabitId) return;
-
-    const updatedHabit = { ...HabitData };
-
-    SetAllHabits((prev) =>
-      prev.map((habit) => (habit._id === HabitId ? updatedHabit : habit)),
-    );
-
-    ResetHabitData();
-    CancelMode();
-    SetHabitId("")
-    await editInBackend();
-  };
-
-  let deleteInBackend = async (DeleteHabitId) => {
+  const deleteHabit = async (DeleteHabitId) => {
     const idToDelete = DeleteHabitId || HabitId;
     if (!idToDelete) return;
+
+    if (demoMode) {
+      const next = AllHabits.filter((h) => h._id !== idToDelete);
+      demoStorage.saveHabits(next);
+      SetAllHabits(next);
+      SetHabitTrackData(demoStorage.getDayTracking(selectedDay));
+      CancelMode();
+      showToast("Habit deleted (Local Demo).");
+      return;
+    }
 
     try {
-      let response = await api.delete(`/api/app/habits/${idToDelete}`);
+      await api.delete(`/api/app/habits/${idToDelete}`);
+      SetAllHabits((prev) => prev.filter((habit) => habit._id !== idToDelete));
+      CancelMode();
+      showToast("Habit deleted.");
     } catch (error) {
-      console.error("Error deleting habit:", error.response);
-      alert("Error deleting habit");
+      console.error("Error deleting habit:", error.response?.data || error);
+      showToast("Error deleting habit.", "amber");
+    }
+  };
+
+  const handleSaveInlineCue = async (habit, nextCue) => {
+    if (!nextCue.trim() || nextCue.trim() === habit.cueText) return;
+    if (demoMode) {
+      const next = AllHabits.map((h) =>
+        h._id === habit._id ? { ...h, cueText: nextCue.trim() } : h
+      );
+      demoStorage.saveHabits(next);
+      SetAllHabits(next);
+      return;
     }
 
+    try {
+      await api.patch(`/api/app/habits/${habit._id}`, {
+        title: habit.title,
+        description: habit.description || "",
+        priority: String(habit.priority || "growth"),
+        cueText: nextCue.trim(),
+        extraCues: habit.extraCues || [],
+        isCuePermanent: habit.isCuePermanent !== false,
+        frequency: habit.frequency || { frequencyType: "Daily", days: [], months: { DaysInMonths: [] } },
+        habitType: "Time Bound",
+        duration: habit.duration || { value: 30, unit: "minutes" },
+      });
+      SetAllHabits((prev) =>
+        prev.map((h) => (h._id === habit._id ? { ...h, cueText: nextCue.trim() } : h))
+      );
+    } catch {
+      
+    }
   };
 
-
-
-  let deleteHabit = async (DeleteHabitId) => {
-    const idToDelete = DeleteHabitId || HabitId;
-    if (!idToDelete) return;
-
-    SetAllHabits((prev) => prev.filter((habit) => habit._id !== idToDelete));
-
-    await deleteInBackend(DeleteHabitId);
-
-    ResetHabitData();
-    CancelMode();
-  };
+  const selectedDateObj = DateTime.fromISO(selectedDay);
+  const isToday = selectedDay === todayIso;
+  const formattedDayHeader = isToday
+    ? `Today · ${selectedDateObj.toFormat("LLL d")}`
+    : selectedDateObj.toFormat("ccc, LLL d");
 
   return (
-    <>
-      <div className={`w-full relative min-h-screen py-6 bg-white flex-col items-start justify-start px-4 md:px-8`}>
-        <Habit
-          CancelMode={CancelMode}
-          CurrentMode={HabitMode}
-          HabitData={HabitData}
-          SetHabitData={SetHabitData}
-          createHabit={createHabit}
-          editHabit={editHabit}
-          deleteHabit={deleteHabit}
-          IsCreateOrEdit={IsCreateOrEdit}
-          SetIsCreateOrEdit={SetIsCreateOrEdit}
-        />
+    <div className="space-y-6">
+      <Habit
+        CancelMode={CancelMode}
+        CurrentMode={HabitMode}
+        HabitData={HabitData}
+        SetHabitData={SetHabitData}
+        createHabit={createHabit}
+        editHabit={editHabit}
+        deleteHabit={deleteHabit}
+        IsCreateOrEdit={IsCreateOrEdit}
+        SetIsCreateOrEdit={SetIsCreateOrEdit}
+      />
 
-        <ToggleHabitType Toggle={typeToggle} onCreate={onCreate} SetToggle={SetTypeToggle} Cancel={CancelMode} HabitData={HabitData} SetHabitData={SetHabitData} />
-
-        <PhoneCalander
-          handleCurentDay={handleCurentDay}
-        />
-        <div className={`w-full h-fit min-h-[88%] max-w-5xl lg:m-auto bg-white ${isCurrentDay ? "" : "hidden"}  border border-gray-100 rounded-2xl px-4 md:px-6 py-5 shadow-sm`}>
-          <div className="flex w-full h-full gap-5 items-center justify-between mb-5 ">
-            <h1 className="text-xl md:text-2xl font-black text-black">
-              Your Habits Today
-            </h1>
-            <button
-              onClick={() => {
-                SetTypeToggle(true);
-              }}
-              className="bg-red-500 hover:bg-red-600 text-white font-semibold py-2.5 max-w-50 w-full sm:w-auto px-4 rounded-xl transition-colors shadow-sm shadow-red-200"
-            >
-              Create Habit
-            </button>
-          </div>
-
-          <div className="flex flex-col w-full h-full gap-3">
-            {Array.isArray(AllHabits) && AllHabits.length > 0 ? (
-              AllHabits.map((habit) => (
-                <div
-                  key={habit._id}
-                  onClick={() => {
-                    SetHabitId(() => habit._id);
-                    handleHabitClick(habit._id);
-                  }}
-                  className="w-full bg-white border border-gray-100 rounded-2xl p-4 cursor-pointer hover:border-red-200 hover:bg-red-50/30 transition-colors"
-                >
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-base md:text-lg text-black">
-                        {habit.title}
-                      </p>
-                      <p className="text-sm text-gray-400">
-                        {typeof habit.category === "object"
-                          ? habit.category.name
-                          : habit.category}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        disabled={!!isLoading[habit._id]}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleStatus(habit._id);
-                        }}
-                        className="border-2 border-gray-100 text-black w-11 h-11 flex items-center justify-center rounded-xl hover:border-red-300 transition-colors"
-                      >
-                        {HabitTrackData[habit._id]?.status === "completed" ? (
-                          <img
-                            className="w-5 text-red-500"
-                            src={assets.checkmark}
-                            alt="checked"
-                          />
-                        ) : HabitTrackData[habit._id]?.status === "skipped" ? (
-                          <img className="w-5" src={assets.cross} alt="cross" />
-                        ) : null}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="text-center py-16 text-gray-400">
-                No habits found — start by creating your first habit and it will
-                appear here.
-              </div>
-            )}
-          </div>
+      {demoMode && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl border text-xs"
+          style={{
+            backgroundColor: "var(--accent-amber-soft)",
+            borderColor: "color-mix(in srgb, var(--accent-amber) 45%, var(--border-subtle))",
+            color: "var(--accent-amber)",
+          }}
+        >
+          <span className="font-medium">
+            Local Demo Mode active (stored in browser localStorage)
+          </span>
+          <button
+            type="button"
+            onClick={handleExitDemo}
+            className="inline-flex items-center gap-1 font-semibold underline cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Exit Demo</span>
+          </button>
         </div>
-      </div>
-    </>
+      )}
+
+      {notice && (
+        <div
+          role="status"
+          className="px-4 py-2.5 rounded-xl text-xs font-medium border"
+          style={{
+            backgroundColor:
+              notice.tone === "amber" ? "var(--accent-amber-soft)" : "var(--accent-sage-soft)",
+            borderColor: notice.tone === "amber" ? "var(--accent-amber)" : "var(--accent-sage)",
+            color: notice.tone === "amber" ? "var(--accent-amber)" : "var(--accent-sage)",
+          }}
+        >
+          {notice.text}
+        </div>
+      )}
+
+      
+      <section
+        aria-label="Date selector"
+        className="p-4 rounded-2xl border space-y-3"
+        style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm font-semibold">{selectedDateObj.toFormat("LLLL")}</span>
+            <span className="text-xs font-medium" style={{ color: "var(--accent-sage)" }}>
+              {formattedDayHeader}
+            </span>
+          </div>
+          {!isToday && (
+            <button
+              type="button"
+              onClick={() => setSelectedDay(todayIso)}
+              className="text-xs font-medium px-2.5 py-1 rounded-full cursor-pointer"
+              style={{ backgroundColor: "var(--accent-sage-soft)", color: "var(--accent-sage)" }}
+            >
+              Back to Today
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
+          {allDays.map((day) => {
+            const selected = day.date === selectedDay;
+            return (
+              <button
+                key={day.date}
+                ref={day.date === todayIso ? todayRef : null}
+                type="button"
+                disabled={day.locked}
+                onClick={() => !day.locked && setSelectedDay(day.date)}
+                className="flex flex-col items-center justify-center min-w-[46px] py-2 px-2 rounded-xl border shrink-0 transition-colors cursor-pointer disabled:opacity-25 disabled:cursor-default"
+                style={{
+                  backgroundColor: selected ? "var(--accent-sage-soft)" : "var(--bg-elevated)",
+                  borderColor: selected ? "var(--accent-sage)" : "var(--border-subtle)",
+                }}
+              >
+                <span className="text-[10px] uppercase" style={{ color: "var(--text-secondary)" }}>
+                  {day.weekday}
+                </span>
+                <span className="text-sm font-semibold tabular-nums">{day.dayNumber}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-xl font-semibold tracking-tight">
+            {isToday ? "Your Habits Today" : `Habits · ${selectedDateObj.toFormat("ccc, LLL d")}`}
+          </h1>
+
+          <button
+            type="button"
+            onClick={() => {
+              ResetHabitData();
+              SetHabitMode("Create");
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold min-h-[42px] cursor-pointer"
+            style={{ backgroundColor: "var(--accent-sage)", color: "#111518" }}
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Habit</span>
+          </button>
+        </div>
+
+        {Array.isArray(AllHabits) && AllHabits.length > 0 ? (
+          <div className="space-y-3">
+            {AllHabits.map((habit) => {
+              const status = HabitTrackData[habit._id]?.status === "completed" ? "completed" : "pending";
+              const isCompleted = status === "completed";
+              const pct = isCompleted ? 100 : 0;
+              const tier = PRIORITY_TIERS.find((t) => t.id === habit.priority);
+              const cues = getHabitCues(habit);
+              const activeCueIdx = (cueIndexByHabit[habit._id] || 0) % Math.max(1, cues.length);
+              const displayedCue = cueDrafts[habit._id] ?? (cues[activeCueIdx] || "");
+
+              return (
+                <article
+                  key={habit._id}
+                  className="p-5 rounded-2xl border space-y-3.5 transition-colors"
+                  style={{
+                    backgroundColor: "var(--bg-surface)",
+                    borderColor: isCompleted
+                      ? "color-mix(in srgb, var(--accent-sage) 45%, var(--border-subtle))"
+                      : "var(--border-subtle)",
+                    boxShadow: "var(--shadow-card)",
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        disabled={!!isLoading[habit._id]}
+                        onClick={() => toggleStatus(habit._id)}
+                        aria-label={isCompleted ? `Mark ${habit.title} pending` : `Complete ${habit.title}`}
+                        className="mt-0.5 w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                        style={{
+                          backgroundColor: isCompleted ? "var(--accent-sage)" : "var(--bg-elevated)",
+                          borderColor: isCompleted ? "var(--accent-sage)" : "var(--border-subtle)",
+                          color: isCompleted ? "#111518" : "transparent",
+                        }}
+                      >
+                        <Check className="w-4 h-4 stroke-[2.5]" />
+                      </button>
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2
+                            className="text-base sm:text-lg font-semibold truncate"
+                            style={{
+                              textDecoration: isCompleted ? "line-through" : "none",
+                              opacity: isCompleted ? 0.78 : 1,
+                            }}
+                          >
+                            {habit.title}
+                          </h2>
+                          {tier && (
+                            <span
+                              className="text-[11px] font-medium px-2.5 py-0.5 rounded-full"
+                              style={{ backgroundColor: "var(--bg-elevated)", color: "var(--text-secondary)" }}
+                            >
+                              {tier.label}
+                            </span>
+                          )}
+                          <span
+                            className="text-[11px] font-medium px-2.5 py-0.5 rounded-full capitalize"
+                            style={{
+                              backgroundColor: isCompleted ? "var(--accent-sage-soft)" : "var(--bg-elevated)",
+                              color: isCompleted ? "var(--accent-sage)" : "var(--text-secondary)",
+                            }}
+                          >
+                            {status}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums" style={{ color: "var(--text-secondary)" }}>
+                          <span>Progress: {pct}%</span>
+                          {habit.duration?.value && (
+                            <>
+                              <span>·</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {habit.duration.value} {habit.duration.unit || "minutes"}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleHabitClick(habit._id)}
+                      aria-label={`Edit ${habit.title}`}
+                      className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 cursor-pointer"
+                      style={{ borderColor: "var(--border-subtle)", color: "var(--text-secondary)" }}
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  
+                  <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "var(--bg-elevated)" }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${pct}%`, backgroundColor: "var(--accent-sage)" }}
+                    />
+                  </div>
+
+                  
+                  {cues.length > 0 && (
+                    <div
+                      className="px-3.5 py-2.5 rounded-xl border space-y-1"
+                      style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "var(--accent-sage)" }}>
+                          Step 1 — Ignition Cue {cues.length > 1 ? `(${activeCueIdx + 1}/${cues.length})` : ""}
+                        </span>
+                        {cues.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCueDrafts((prev) => {
+                                const copy = { ...prev };
+                                delete copy[habit._id];
+                                return copy;
+                              });
+                              setCueIndexByHabit((prev) => ({
+                                ...prev,
+                                [habit._id]: ((prev[habit._id] || 0) + 1) % cues.length,
+                              }));
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium cursor-pointer"
+                            style={{ color: "var(--accent-amber)" }}
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            <span>Try backup cue</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {habit.isCuePermanent !== false || activeCueIdx > 0 ? (
+                        <p className="text-sm font-medium leading-snug">{displayedCue}</p>
+                      ) : (
+                        <input
+                          type="text"
+                          aria-label={`Step 1 cue for ${habit.title}`}
+                          value={displayedCue}
+                          onChange={(e) =>
+                            setCueDrafts((prev) => ({ ...prev, [habit._id]: e.target.value }))
+                          }
+                          onBlur={() => handleSaveInlineCue(habit, displayedCue)}
+                          className="w-full bg-transparent border-b pb-1 text-sm font-medium focus:outline-none"
+                          style={{ borderColor: "var(--border-subtle)" }}
+                        />
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            className="p-8 rounded-2xl border text-center space-y-4"
+            style={{ backgroundColor: "var(--bg-surface)", borderColor: "var(--border-subtle)" }}
+          >
+            <div
+              className="w-11 h-11 rounded-xl mx-auto flex items-center justify-center"
+              style={{ backgroundColor: "var(--accent-sage-soft)", color: "var(--accent-sage)" }}
+            >
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="text-base font-semibold">No habits yet</h2>
+              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+                Start by creating your first habit above.
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }
 

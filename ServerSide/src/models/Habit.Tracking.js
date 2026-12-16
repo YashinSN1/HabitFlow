@@ -49,7 +49,7 @@ const HabitEventSchema = new mongoose.Schema(
 
         status: {
             type: String,
-            enum: ["pending", "completed", "skipped"],
+            enum: ["pending", "completed"],
             required: true,
 
         },
@@ -60,6 +60,6 @@ const HabitEventSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-HabitEventSchema.index({ habitId: 1, date: 1, type: 1 }, { unique: true }); // changed index to include type to avoid duplicate key error; dropped old index since documents already existed with same data
+HabitEventSchema.index({ habitId: 1, date: 1, type: 1 }, { unique: true }); 
 
 export default mongoose.model("HabitEvent", HabitEventSchema);

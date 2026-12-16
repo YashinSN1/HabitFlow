@@ -1,8 +1,11 @@
 .env
 .env.*
+!**/.env.example
 ServerSide/src/.env
+ClientSide/.env
 env/
 venv/
 .venv/
 ClientSide/node_modules
+ClientSide/dist
 ServerSide/src/node_modules

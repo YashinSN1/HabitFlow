@@ -136,12 +136,12 @@ export const GetHabitTrackingData = async (req, res) => {
         type: "log",
       }).populate("habitId", "title priority");
 
-      // self note: populate() is used on fields that store a reference (ObjectId) to
-      // another collection - here, habitId points to a doc in Habit. It runs a lookup
-      // using that ID, fetches the specified fields ("title priority") from the
-      // referenced Habit doc, and replaces the ID with the actual object in the result.
-      // It does NOT touch or add any other field - fields like "status" that already
-      // exist directly on HabitTracking are untouched, since they aren't references.
+      
+      
+      
+      
+      
+      
 
       if (!trackingData || trackingData.length === 0) {
         return res.status(200).json({

@@ -1,7 +1,7 @@
 import Joi from "joi";
 
 const TrackHabitData = Joi.object({
-  status: Joi.string().valid("pending", "completed", "skipped").required(),
+  status: Joi.string().valid("pending", "completed").required(),
 
   date: Joi.date().iso().required(),
 

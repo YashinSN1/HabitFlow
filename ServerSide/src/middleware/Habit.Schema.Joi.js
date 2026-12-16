@@ -27,6 +27,9 @@ const HabitSchema = Joi.object({
     habitType: Joi.string().valid('Non Time Bound', 'Time Bound').required(),
     reminder: Joi.boolean().default(false),
     priority: Joi.string().allow('', null).required(),
+    cueText: Joi.string().allow('', null).optional(),
+    extraCues: Joi.array().items(Joi.string()).optional(),
+    isCuePermanent: Joi.boolean().optional(),
 });
 
 export default HabitSchema;

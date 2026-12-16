@@ -53,8 +53,11 @@ const HabitSchema = new mongoose.Schema(
 
     priority: {
       type: String,
-      default: "",
+      default: "growth",
     },
+    cueText: { type: String, default: "" },
+    extraCues: { type: [String], default: [] },
+    isCuePermanent: { type: Boolean, default: true },
   },
   { timestamps: true },
 );

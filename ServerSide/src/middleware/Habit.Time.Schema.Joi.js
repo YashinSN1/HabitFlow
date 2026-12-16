@@ -27,6 +27,9 @@ const HabitTimeSchema = Joi.object({
     }).required(),
     reminder: Joi.boolean().default(false),
     priority: Joi.string().allow('', null).required(),
+    cueText: Joi.string().allow('', null).optional(),
+    extraCues: Joi.array().items(Joi.string()).optional(),
+    isCuePermanent: Joi.boolean().optional(),
 }).strip().unknown(true);
 
 export default HabitTimeSchema;

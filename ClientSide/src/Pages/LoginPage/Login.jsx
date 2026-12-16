@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../../api/api";
 
 function Login() {
@@ -8,7 +8,6 @@ function Login() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-
   const LoginUser = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -16,16 +15,19 @@ function Login() {
 
     try {
       const { email, password } = formData;
-      const response = await api.post("/api/login", { email, password }, {
-        withCredentials: true,
-        headers: { "Content-Type": "application/json" },
-      });
+      const response = await api.post(
+        "/api/login",
+        { email, password },
+        {
+          withCredentials: true,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
 
       if (response.data.success) {
         const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
         try {
-          const appRes = await api.get("/api/app", {  //forgot that axious get accept only 2 parameters, so I had to move the timezone to params
+          const appRes = await api.get("/api/app", {
             withCredentials: true,
             params: { timezone: userTimezone },
             headers: { "Content-Type": "application/json" },
@@ -36,8 +38,8 @@ function Login() {
           }
         } catch (appError) {
           console.error("Error fetching app data or habits:", appError);
+          setFormErrors({ general: "Could not load your workspace." });
         }
-
       }
     } catch (error) {
       if (error.response?.data?.errors) {
@@ -45,106 +47,111 @@ function Login() {
       } else if (error.response?.data?.message) {
         setFormErrors({ general: error.response.data.message });
       } else {
-        setFormErrors({ general: "Something went wrong" });
+        setFormErrors({ general: "Something went wrong. Check server connection." });
       }
     } finally {
       setLoading(false);
-    };
-  }
+    }
+  };
 
   return (
-    <div className="flex flex-col justify-center h-screen p-4 bg-white">
-      <div className="max-w-md w-full mx-auto border border-black/30 rounded-2xl p-8 shadow-md">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold tracking-wide">
-            <span className="text-black">Habit</span>
-            <span className="text-red-500">Flow</span>
-          </h1>
+    <div className="min-h-dvh flex items-center justify-center p-4">
+      <div
+        className="max-w-md w-full rounded-2xl border p-8 space-y-6"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-subtle)",
+          boxShadow: "var(--shadow-card)",
+        }}
+      >
+        <div className="text-center space-y-1.5">
+          <Link to="/" className="inline-flex items-center gap-2 text-2xl font-semibold tracking-tight">
+            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: "var(--accent-sage)" }} />
+            <span>HabitFlow</span>
+          </Link>
+          <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+            Sign in to continue your daily tracking
+          </p>
         </div>
 
         {formErrors.general && (
-          <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md mb-4">
-            <p className="text-sm">{formErrors.general}</p>
+          <div
+            role="alert"
+            className="px-4 py-3 rounded-xl text-sm border"
+            style={{
+              backgroundColor: "var(--accent-amber-soft)",
+              borderColor: "var(--accent-amber)",
+              color: "var(--accent-amber)",
+            }}
+          >
+            {formErrors.general}
           </div>
         )}
 
-        <form className="space-y-6" onSubmit={LoginUser}>
-          <div>
-            <label className="text-black/80 text-sm font-medium mb-2 block">
+        <form className="space-y-4" onSubmit={LoginUser}>
+          <div className="space-y-1.5">
+            <label htmlFor="login-email" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
               Email
             </label>
             <input
-              type="text"
+              id="login-email"
+              type="email"
               value={formData.email}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, email: e.target.value }))
-              }
-              className={`bg-white text-black border w-full text-sm px-4 py-3 rounded-md outline-red-400 ${formErrors.errors?.email ? "border-red-500" : "border-black/30"
-                }`}
-              placeholder="e.g., user123@gmail.com"
+              onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
+              className="w-full px-4 py-2.5 rounded-xl border text-sm min-h-[44px]"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: formErrors.errors?.email ? "var(--accent-amber)" : "var(--border-subtle)",
+              }}
+              placeholder="you@example.com"
               disabled={loading}
             />
             {formErrors.errors?.email && (
-              <p className="text-red-500 text-xs mt-1">
+              <p className="text-xs" style={{ color: "var(--accent-amber)" }}>
                 {formErrors.errors.email}
               </p>
             )}
           </div>
 
-          <div>
-            <label className="text-black/80 text-sm font-medium mb-2 block">
+          <div className="space-y-1.5">
+            <label htmlFor="login-password" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
               Password
             </label>
             <input
+              id="login-password"
               type="password"
               value={formData.password}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, password: e.target.value }))
-              }
-              className={`bg-white text-black border w-full text-sm px-4 py-3 rounded-md outline-red-400 ${formErrors.errors?.password ? "border-red-500" : "border-black/30"
-                }`}
+              onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
+              className="w-full px-4 py-2.5 rounded-xl border text-sm min-h-[44px]"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: formErrors.errors?.password ? "var(--accent-amber)" : "var(--border-subtle)",
+              }}
               placeholder="Enter password"
               disabled={loading}
             />
             {formErrors.errors?.password && (
-              <p className="text-red-500 text-xs mt-1">
+              <p className="text-xs" style={{ color: "var(--accent-amber)" }}>
                 {formErrors.errors.password}
               </p>
             )}
           </div>
 
-          <div className="mt-6">
-            <button
-              type="submit"
-              disabled={loading}
-              className={`w-full py-3 px-4 text-sm tracking-wider font-medium rounded-md text-white ${loading
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-red-500 hover:bg-red-600 cursor-pointer"
-                } focus:outline-none transition-colors`}
-            >
-              {loading ? (
-                <span className="flex items-center justify-center">
-                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                  Loading...
-                </span>
-              ) : (
-                "Login"
-              )}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-3 px-4 rounded-xl text-sm font-semibold min-h-[46px] disabled:opacity-50 cursor-pointer"
+            style={{ backgroundColor: "var(--accent-sage)", color: "#111518" }}
+          >
+            {loading ? "Signing in..." : "Sign In"}
+          </button>
         </form>
 
-        <p className="text-black/60 text-sm mt-6 text-center">
-          Don't have an account?
-          <a
-            href="/auth/register"
-            className="text-red-500 font-medium hover:underline ml-1"
-          >
+        <p className="text-sm text-center" style={{ color: "var(--text-secondary)" }}>
+          Don&rsquo;t have an account?{" "}
+          <Link to="/auth/register" className="font-medium underline" style={{ color: "var(--accent-sage)" }}>
             Register here
-          </a>
+          </Link>
         </p>
       </div>
     </div>

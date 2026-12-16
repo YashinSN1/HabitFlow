@@ -26,7 +26,7 @@ export const CreateHabit = async (req, res) => {
       });
     }
 
-    const { title, description, category, frequency, reminder, priority, habitType, duration } = req.body;
+    const { title, description, category, frequency, reminder, priority, habitType, duration, cueText, extraCues, isCuePermanent } = req.body;
 
     if (!title) {
       return res.status(400).json({
@@ -72,6 +72,9 @@ export const CreateHabit = async (req, res) => {
       priority,
       habitType,
       duration,
+      cueText: cueText || "",
+      extraCues: Array.isArray(extraCues) ? extraCues : [],
+      isCuePermanent: isCuePermanent !== undefined ? isCuePermanent : true,
     });
 
     const savedHabit = await NewHabit.save();
@@ -141,7 +144,7 @@ export const GetMyHabits = async (req, res) => {
 
     if (habits.length === 0) {
       return res.status(200).json({
-        success: false,
+        success: true,
         message: "No Habit Exist",
         habits: [],
         count: 0,
@@ -212,28 +215,34 @@ export const UpdateMyHabit = async (req, res) => {
       });
     }
 
-    const Updating = await Habit.updateOne(
+    const updatedHabit = await Habit.findOneAndUpdate(
       { _id: habitId, user_id: userId },
       { $set: UpdateMyHabit },
+      { new: true }
     );
-    if (Updating) {
+    if (updatedHabit) {
       return res.status(200).json({
         success: true,
         message: "Habit updated successfully",
         habitId: habitId,
+        Habit: updatedHabit,
         updatedFields: UpdateMyHabit,
       });
     } else {
-      return res.status(400).json({
+      return res.status(404).json({
         success: false,
-        message: "Failed to update habit",
+        message: "Habit not found or could not be updated",
         errorReference: "HABIT_UPDATE_FAILED",
         details: `Habit with ID '${habitId}' could not be updated`,
       });
     }
   } catch (error) {
-    let errorMessage = "Error updating habit";
-    let errorReference = "HABIT_UPDATE_ERROR";
+    return res.status(500).json({
+      success: false,
+      message: "Error updating habit",
+      errorReference: "HABIT_UPDATE_ERROR",
+      details: error.message,
+    });
   }
 };
 
@@ -323,8 +332,8 @@ export const DeleteHabit = async (req, res) => {
       result = await Habit.deleteOne({ _id: habitId, user_id: authUser.id });
     }
 
-    //self note: deleteOne return a promise acknowledged and deletedCount properties,acknowledged indicates if the operation was acknowledged by the server, and deletedCount indicates how many documents were deleted.
-    //  If no documents were deleted, it means either the habit does not exist or the user does not have permission to delete it.
+    
+    
 
     if (result.deletedCount === 0) {
       const exists = await Habit.exists({ _id: habitId, user_id: authUser.id });

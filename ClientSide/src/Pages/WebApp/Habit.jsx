@@ -1,8 +1,20 @@
-import React from "react";
-import assets from "@/assets/assets.js";
-import FrequencySelector from "./FrequencySelector.jsx";
-import CategorySelector from "./CategorySelector.jsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Plus, Trash2, X } from "lucide-react";
+
+const DAILY_PRESETS = [
+  { label: "20m / day", minutes: 20 },
+  { label: "30m / day", minutes: 30 },
+  { label: "45m / day", minutes: 45 },
+  { label: "60m / day", minutes: 60 },
+  { label: "90m / day", minutes: 90 },
+  { label: "2h / day", minutes: 120 },
+];
+
+export const PRIORITY_TIERS = [
+  { id: "core", label: "Core Pillar", description: "Non-negotiable in my life right now" },
+  { id: "growth", label: "Active Growth", description: "Important, build steadily" },
+  { id: "nice", label: "Nice-to-Have", description: "Do when time allows" },
+];
 
 function Habit({
   CurrentMode,
@@ -15,235 +27,520 @@ function Habit({
   IsCreateOrEdit,
   SetIsCreateOrEdit,
 }) {
+  const [step, setStep] = useState(1);
+  const [customDaily, setCustomDaily] = useState("");
+  const [newCueDraft, setNewCueDraft] = useState("");
+
+  useEffect(() => {
+    if (CurrentMode === "Create") {
+      setStep(1);
+      setCustomDaily("");
+    }
+    setNewCueDraft("");
+  }, [CurrentMode]);
+
   if (!CurrentMode) return null;
 
-  const [EditFrequency, SetEditFrequency] = useState(false);
-  const [EditCategory, SetEditCategory] = useState(false);
+  const dailyMinutes = Number(HabitData?.duration?.value) || 30;
+  const extraCues = Array.isArray(HabitData?.extraCues) ? HabitData.extraCues : [];
 
-  const frequencyDefault = () => {
-    const type = HabitData?.frequency?.frequencyType;
-    const days = HabitData?.frequency?.days || [];
-    const DaysInMonths = HabitData?.frequency?.months?.DaysInMonths || [];
-
-    if (!type) return "Not set";
-    if (type === "Monthly") {
-      if (DaysInMonths.length === 0) return "Monthly - no days set";
-      return `Monthly - day${DaysInMonths.length > 1 ? "s" : ""} ${DaysInMonths.join(", ")}`;
-    }
-    if (days.length === 0) return `${type} — no days set`;
-    if (days.length === 7) return `${type} — Every Day`;
-    return `${type} — ${days.map((d) => d.slice(0, 3)).join(", ")}`;
+  const setDailyMinutes = (mins) => {
+    SetHabitData((prev) => ({
+      ...prev,
+      habitType: "Time Bound",
+      duration: { value: Math.max(20, mins), unit: "minutes" },
+    }));
   };
 
-  const CreateOrEdit = (e) => {
+  const handleAddExtraCue = () => {
+    const trimmed = newCueDraft.trim();
+    if (!trimmed) return;
+    if (!extraCues.includes(trimmed) && trimmed !== (HabitData.cueText || "").trim()) {
+      SetHabitData((prev) => ({
+        ...prev,
+        extraCues: [...(prev.extraCues || []), trimmed],
+      }));
+    }
+    setNewCueDraft("");
+  };
+
+  const handleSubmit = (e) => {
     e.preventDefault();
     if (IsCreateOrEdit) return;
-
     SetIsCreateOrEdit(true);
-    Promise.resolve(CurrentMode === "Edit" ? editHabit() : createHabit())
-      .finally(() => SetIsCreateOrEdit(false));
-  };
-
-  const CategoryDefault = () => {
-    const name = HabitData?.category?.name;
-    const icon = HabitData?.category?.icon;
-    if (!name) return "Not set";
-    return (
-      <div className="flex items-center gap-2">
-        {icon && <img src={icon} alt={name} className="w-5 h-5" />}
-        <span className="text-sm">{name}</span>
-      </div>
+    Promise.resolve(CurrentMode === "Edit" ? editHabit() : createHabit()).finally(() =>
+      SetIsCreateOrEdit(false)
     );
   };
 
-  return (
-    <>
-      {EditFrequency && (
-        <FrequencySelector
-          HabitData={HabitData}
-          SetHabitData={SetHabitData}
-          onClose={() => SetEditFrequency(false)}
-        />
-      )}
-
-      {EditCategory && (
-        <CategorySelector
-          HabitData={HabitData}
-          SetHabitData={SetHabitData}
-          onClose={() => SetEditCategory(false)}
-        />
-      )}
-
+  
+  if (CurrentMode === "Create") {
+    return (
       <div
-        className={`fixed inset-0 z-50 flex items-center w-full pb-20 justify-center overflow-y-scroll ${CurrentMode === "Create" || CurrentMode === "Edit" ? "" : "hidden"} p-4`}
-        style={{ background: "rgba(0,0,0,0.6)" }}
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
+        style={{ background: "rgba(12, 14, 18, 0.68)", backdropFilter: "blur(4px)" }}
       >
-        <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
-          <div className="px-6 py-5 flex items-center justify-between shrink-0 border-b border-gray-100">
-            <h2 className="text-black text-xl md:text-2xl font-black tracking-tight">
-              {CurrentMode === "Create" ? "Create Habit" : "Edit Habit"}
-            </h2>
-
+        <div
+          className="w-full max-w-lg rounded-2xl border overflow-hidden"
+          style={{
+            backgroundColor: "var(--bg-surface)",
+            borderColor: "var(--border-subtle)",
+            boxShadow: "var(--shadow-card)",
+          }}
+        >
+          <div
+            className="px-6 py-4 flex items-center justify-between border-b"
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
+            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: "var(--accent-sage)" }}>
+              Step {step} of 3
+            </span>
             <button
+              type="button"
               onClick={CancelMode}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-50 hover:bg-gray-100 transition-colors shrink-0"
+              aria-label="Cancel creation"
+              className="w-9 h-9 flex items-center justify-center rounded-lg cursor-pointer"
+              style={{ color: "var(--text-secondary)" }}
             >
-              <img src={assets.cross} className="w-4 h-4" alt="close" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="p-6 flex flex-col gap-5 text-black overflow-y-auto">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold tracking-widest uppercase text-gray-400">
-                Title
-              </label>
+          <div className="p-6 sm:p-7 space-y-5">
+            {step === 1 && (
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-semibold">
+                    What are you building, and what&rsquo;s your daily commitment?
+                  </h2>
+                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Set a clear daily target so your progress bar tracks today&rsquo;s focus cleanly.
+                  </p>
+                </div>
+
+                <input
+                  type="text"
+                  placeholder="Habit name (e.g., Deep Coding, Strength Training)"
+                  value={HabitData.title}
+                  onChange={(e) => SetHabitData((prev) => ({ ...prev, title: e.target.value }))}
+                  className="w-full px-4 py-3 rounded-xl border text-sm min-h-[44px]"
+                  style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                />
+
+                <input
+                  type="text"
+                  placeholder="Your motivating 'Why' (optional)"
+                  value={HabitData.description}
+                  onChange={(e) => SetHabitData((prev) => ({ ...prev, description: e.target.value }))}
+                  className="w-full px-4 py-3 rounded-xl border text-sm min-h-[44px]"
+                  style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                />
+
+                <div className="space-y-2">
+                  <span className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                    Daily commitment (min 20m)
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {DAILY_PRESETS.map((p) => (
+                      <button
+                        key={p.minutes}
+                        type="button"
+                        onClick={() => {
+                          setDailyMinutes(p.minutes);
+                          setCustomDaily("");
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-medium border min-h-[38px] tabular-nums cursor-pointer"
+                        style={{
+                          backgroundColor:
+                            dailyMinutes === p.minutes && !customDaily
+                              ? "var(--accent-sage-soft)"
+                              : "var(--bg-elevated)",
+                          borderColor:
+                            dailyMinutes === p.minutes && !customDaily
+                              ? "var(--accent-sage)"
+                              : "var(--border-subtle)",
+                          color:
+                            dailyMinutes === p.minutes && !customDaily
+                              ? "var(--accent-sage)"
+                              : "var(--text-primary)",
+                        }}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                    <input
+                      type="number"
+                      min={20}
+                      max={480}
+                      placeholder="Custom min"
+                      value={customDaily}
+                      onChange={(e) => {
+                        setCustomDaily(e.target.value);
+                        const val = Number(e.target.value);
+                        if (val >= 20) setDailyMinutes(val);
+                      }}
+                      className="w-28 px-3 py-2 rounded-xl border text-xs min-h-[38px] tabular-nums"
+                      style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    type="button"
+                    disabled={!HabitData.title.trim()}
+                    onClick={() => setStep(2)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold min-h-[44px] disabled:opacity-40 cursor-pointer"
+                    style={{ backgroundColor: "var(--accent-sage)", color: "#111518" }}
+                  >
+                    <span>Next: Ignition Cue</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-semibold">What is the exact physical Step 1 to start?</h2>
+                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Keep it tiny and physical. You can add backup Step 1 cues later in Edit anytime.
+                  </p>
+                </div>
+
+                <input
+                  type="text"
+                  placeholder="Step 1 physical action (e.g., Open editor to one file)"
+                  value={HabitData.cueText || ""}
+                  onChange={(e) => SetHabitData((prev) => ({ ...prev, cueText: e.target.value }))}
+                  className="w-full px-4 py-3 rounded-xl border text-sm min-h-[44px]"
+                  style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                />
+
+                <label className="flex items-center gap-2.5 text-xs cursor-pointer" style={{ color: "var(--text-secondary)" }}>
+                  <input
+                    type="checkbox"
+                    checked={HabitData.isCuePermanent !== false}
+                    onChange={(e) => SetHabitData((prev) => ({ ...prev, isCuePermanent: e.target.checked }))}
+                    className="w-4 h-4 accent-[var(--accent-sage)]"
+                  />
+                  <span>Lock this cue permanently (uncheck if you prefer tweaking it each day)</span>
+                </label>
+
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium border min-h-[44px] cursor-pointer"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!(HabitData.cueText || "").trim()}
+                    onClick={() => setStep(3)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold min-h-[44px] disabled:opacity-40 cursor-pointer"
+                    style={{ backgroundColor: "var(--accent-sage)", color: "#111518" }}
+                  >
+                    <span>Next: Priority Tier</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-semibold">Where does this fit in your life right now?</h2>
+                  <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Choose an honest priority tier for this habit.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  {PRIORITY_TIERS.map((tier) => {
+                    const selected = (HabitData.priority || "growth") === tier.id;
+                    return (
+                      <label
+                        key={tier.id}
+                        className="flex items-start gap-3 p-4 rounded-xl border cursor-pointer"
+                        style={{
+                          backgroundColor: selected ? "var(--accent-sage-soft)" : "var(--bg-elevated)",
+                          borderColor: selected ? "var(--accent-sage)" : "var(--border-subtle)",
+                        }}
+                      >
+                        <input
+                          type="radio"
+                          name="hf-create-priority"
+                          value={tier.id}
+                          checked={selected}
+                          onChange={() => SetHabitData((prev) => ({ ...prev, priority: tier.id }))}
+                          className="mt-0.5 accent-[var(--accent-sage)]"
+                        />
+                        <div>
+                          <p className="text-sm font-medium">{tier.label}</p>
+                          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                            {tier.description}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium border min-h-[44px] cursor-pointer"
+                    style={{ borderColor: "var(--border-subtle)" }}
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={IsCreateOrEdit}
+                    onClick={handleSubmit}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold min-h-[44px] disabled:opacity-50 cursor-pointer"
+                    style={{ backgroundColor: "var(--accent-sage)", color: "#111518" }}
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{IsCreateOrEdit ? "Saving..." : "Save Habit"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto"
+      style={{ background: "rgba(12, 14, 18, 0.68)", backdropFilter: "blur(4px)" }}
+    >
+      <div
+        className="w-full max-w-lg rounded-2xl border max-h-[90dvh] flex flex-col overflow-hidden"
+        style={{
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-subtle)",
+          boxShadow: "var(--shadow-card)",
+        }}
+      >
+        <div
+          className="px-6 py-4 flex items-center justify-between border-b shrink-0"
+          style={{ borderColor: "var(--border-subtle)" }}
+        >
+          <h2 className="text-lg font-semibold tracking-tight">Edit Habit</h2>
+          <button
+            type="button"
+            onClick={CancelMode}
+            aria-label="Close edit modal"
+            className="w-9 h-9 flex items-center justify-center rounded-lg cursor-pointer"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
+          <div className="space-y-1.5">
+            <label htmlFor="hf-edit-title" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+              Habit Name
+            </label>
+            <input
+              id="hf-edit-title"
+              type="text"
+              required
+              value={HabitData.title}
+              onChange={(e) => SetHabitData((prev) => ({ ...prev, title: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm min-h-[42px]"
+              style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="hf-edit-why" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+              Motivating Goal (&ldquo;Why&rdquo;)
+            </label>
+            <input
+              id="hf-edit-why"
+              type="text"
+              value={HabitData.description || ""}
+              onChange={(e) => SetHabitData((prev) => ({ ...prev, description: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm min-h-[42px]"
+              style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="hf-edit-daily" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+              Daily Commitment (minutes)
+            </label>
+            <input
+              id="hf-edit-daily"
+              type="number"
+              min={20}
+              max={480}
+              step={5}
+              value={dailyMinutes}
+              onChange={(e) => setDailyMinutes(Number(e.target.value))}
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm min-h-[42px] tabular-nums"
+              style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="hf-edit-cue" className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+              Primary Ignition Cue (Step 1)
+            </label>
+            <input
+              id="hf-edit-cue"
+              type="text"
+              required
+              value={HabitData.cueText || ""}
+              onChange={(e) => SetHabitData((prev) => ({ ...prev, cueText: e.target.value }))}
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm min-h-[42px]"
+              style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+            />
+            <label className="flex items-center gap-2 pt-1 text-xs cursor-pointer" style={{ color: "var(--text-secondary)" }}>
+              <input
+                type="checkbox"
+                checked={HabitData.isCuePermanent !== false}
+                onChange={(e) => SetHabitData((prev) => ({ ...prev, isCuePermanent: e.target.checked }))}
+                className="w-4 h-4 accent-[var(--accent-sage)]"
+              />
+              <span>Lock cue permanently (uncheck to tweak daily)</span>
+            </label>
+          </div>
+
+          
+          <div className="space-y-2">
+            <span className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+              Backup Step 1 Cues (optional)
+            </span>
+            {extraCues.length > 0 && (
+              <ul className="space-y-1.5">
+                {extraCues.map((cue, idx) => (
+                  <li
+                    key={`${cue}-${idx}`}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs"
+                    style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                  >
+                    <span className="truncate">{cue}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        SetHabitData((prev) => ({
+                          ...prev,
+                          extraCues: (prev.extraCues || []).filter((_, i) => i !== idx),
+                        }))
+                      }
+                      className="p-1 cursor-pointer"
+                      style={{ color: "var(--accent-amber)" }}
+                      aria-label={`Remove cue ${cue}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center gap-2">
               <input
                 type="text"
-                placeholder="eg. Coding 2 Hours"
-                onChange={(e) =>
-                  SetHabitData((prev) => ({ ...prev, title: e.target.value }))
-                }
-                value={HabitData.title}
-                className="h-11 border border-gray-200 rounded-xl px-4 outline-none focus:border-black text-sm transition-colors"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold tracking-widest uppercase text-gray-400">
-                Description
-              </label>
-              <textarea
-                placeholder="What's the goal?"
-                onChange={(e) =>
-                  SetHabitData((prev) => ({
-                    ...prev,
-                    description: e.target.value,
-                  }))
-                }
-                value={HabitData.description}
-                className="h-24 border border-gray-200 rounded-xl px-4 py-3 resize-none outline-none focus:border-black text-sm transition-colors"
-              />
-            </div>
-
-
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold tracking-widest uppercase text-gray-400">
-                Priority{" "}
-                <span className="text-gray-300 normal-case font-normal">
-                  (1 to 10)
-                </span>
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                placeholder="1"
-                value={HabitData.priority}
-                onChange={(e) =>
-                  SetHabitData((prev) => ({
-                    ...prev,
-                    priority: e.target.value,
-                  }))
-                }
-                className="h-11 border border-gray-200 rounded-xl px-4 outline-none focus:border-black text-sm transition-colors w-32"
-              />
-            </div>
-
-            <div
-              onClick={() => SetEditFrequency(true)}
-              className="cursor-pointer border border-gray-200 rounded-xl px-4 py-3.5 flex items-center justify-between hover:border-black transition-colors"
-            >
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2">
-                  <img src={assets.appcalander} className="w-4 h-4" />
-                  <span className="text-xs font-bold tracking-widest uppercase text-gray-400">
-                    Frequency
-                  </span>
-                </div>
-
-                <span className="text-sm font-semibold text-black">
-                  {frequencyDefault()}
-                </span>
-              </div>
-
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  SetEditFrequency(true);
+                placeholder="Add an alternative Step 1 cue..."
+                value={newCueDraft}
+                onChange={(e) => setNewCueDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddExtraCue();
+                  }
                 }}
-                className="hidden sm:block shrink-0 text-xs font-bold px-3.5 py-2 rounded-lg bg-red-500 text-white hover:bg-black transition-colors tracking-wide"
-              >
-                Edit
-              </button>
-            </div>
-
-            <div
-              onClick={() => SetEditCategory(true)}
-              className="cursor-pointer border border-gray-200 rounded-xl px-4 py-3.5 flex items-center justify-between hover:border-black transition-colors"
-            >
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2">
-                  <img src={assets.category} className="w-4 h-4" />
-                  <span className="text-xs font-bold tracking-widest uppercase text-gray-400">
-                    Category
-                  </span>
-                </div>
-
-                <span className="text-sm font-semibold text-black">
-                  {CategoryDefault()}
-                </span>
-              </div>
+                className="flex-1 px-3 py-2 rounded-xl border text-xs min-h-[38px]"
+                style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+              />
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  SetEditCategory(true);
-                }}
-                className="hidden sm:block shrink-0 text-xs font-bold px-3.5 py-2 rounded-lg bg-red-500 text-white hover:bg-black transition-colors tracking-wide"
+                type="button"
+                onClick={handleAddExtraCue}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium border min-h-[38px] cursor-pointer"
+                style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--bg-surface)" }}
               >
-                Edit
-              </button>
-            </div>
-
-            <div
-              className={`${CurrentMode === "Edit" ? "justify-between" : "justify-end"} w-full items-center flex gap-3 pt-4 border-t border-gray-100`}
-            >
-              <button
-                onClick={() => deleteHabit(HabitData._id)}
-                className={`${CurrentMode === "Edit" ? "flex" : "hidden"} items-center w-full max-w-[25%] gap-2 flex itmes-center justify-center bg-black text-white rounded-xl text-sm font-bold py-2.5 px-4 hover:bg-red-500 transition-colors`}
-              >
-                <img className="w-4 h-4" src={assets.bin} alt="Delete" />
-                Delete
-              </button>
-
-              <button
-                onClick={CreateOrEdit}
-                disabled={IsCreateOrEdit}
-                className={`w-full ${CurrentMode === "Edit" ? "justify-between max-w-[40%]" : "justify-end"} py-2.5 px-4 text-sm font-medium rounded-md text-white ${IsCreateOrEdit
-                  ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-red-500 hover:bg-red-600 cursor-pointer"
-                  } focus:outline-none transition-colors`}
-              >
-                {IsCreateOrEdit ? (
-                  <span className="flex items-center justify-center">
-                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    {CurrentMode === "Edit" ? "Editing Habit..." : "Creating Habit..."}
-                  </span>
-                ) : (
-                  CurrentMode === "Edit" ? "Edit Habit" : "Create Habit"
-                )}
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add</span>
               </button>
             </div>
           </div>
-        </div>
-      </div >
-    </>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+              Priority Tier
+            </span>
+            <div className="space-y-2">
+              {PRIORITY_TIERS.map((tier) => {
+                const selected = (HabitData.priority || "growth") === tier.id;
+                return (
+                  <label
+                    key={tier.id}
+                    className="flex items-start gap-3 p-3 rounded-xl border cursor-pointer"
+                    style={{
+                      backgroundColor: selected ? "var(--accent-sage-soft)" : "var(--bg-elevated)",
+                      borderColor: selected ? "var(--accent-sage)" : "var(--border-subtle)",
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="hf-edit-priority"
+                      value={tier.id}
+                      checked={selected}
+                      onChange={() => SetHabitData((prev) => ({ ...prev, priority: tier.id }))}
+                      className="mt-0.5 accent-[var(--accent-sage)]"
+                    />
+                    <div>
+                      <p className="text-sm font-medium">{tier.label}</p>
+                      <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                        {tier.description}
+                      </p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="pt-3 flex items-center justify-between gap-3 border-t" style={{ borderColor: "var(--border-subtle)" }}>
+            <button
+              type="button"
+              onClick={() => deleteHabit(HabitData._id)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border text-xs font-semibold min-h-[42px] cursor-pointer"
+              style={{ borderColor: "var(--border-subtle)", color: "var(--accent-amber)" }}
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete Habit</span>
+            </button>
+
+            <button
+              type="submit"
+              disabled={IsCreateOrEdit}
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold min-h-[42px] disabled:opacity-50 cursor-pointer"
+              style={{ backgroundColor: "var(--accent-sage)", color: "#111518" }}
+            >
+              {IsCreateOrEdit ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
-
-
-
 
 export default Habit;

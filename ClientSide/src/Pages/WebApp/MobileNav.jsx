@@ -1,52 +1,44 @@
-import React from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { LayoutDashboard, Settings } from "lucide-react";
 
-function MobileNav() {
-    const navigate = useNavigate();
-    const location = useLocation();
+function MobileNav({ onOpenSettings }) {
+  const navigate = useNavigate();
 
-    const navItems = [
-        { label: "Dashboard", path: "/app", icon: null },  // null for now
-        { label: "Analytics", path: "/app/analytics", icon: null },
-        { label: "Settings", path: "/app/settings", icon: null },
-    ];
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className="sm:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-3 py-1.5 rounded-2xl border backdrop-blur-xl"
+      style={{
+        backgroundColor: "color-mix(in srgb, var(--bg-surface) 92%, transparent)",
+        borderColor: "var(--border-subtle)",
+        boxShadow: "0 8px 30px rgba(0, 0, 0, 0.35)",
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => navigate("/app")}
+        className="flex flex-col items-center justify-center gap-0.5 px-5 py-1.5 rounded-xl min-w-[84px] min-h-[44px] cursor-pointer"
+        style={{
+          backgroundColor: "var(--accent-sage-soft)",
+          color: "var(--accent-sage)",
+        }}
+      >
+        <LayoutDashboard className="w-4 h-4 shrink-0" />
+        <span className="text-[10px] font-medium">Dashboard</span>
+      </button>
 
-    return (
-        <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 block lg:hidden shadow-lg z-50">
-            <div className="flex justify-around items-center h-16 max-w-md mx-auto">
-                {navItems.map((item) => {
-                    const isActive = location.pathname === item.path;
-                    return (
-                        <button
-                            key={item.path}
-                            onClick={() => navigate(item.path)}
-                            className={`flex flex-col items-center justify-center flex-1 h-full relative transition-colors duration-200 ${
-                                isActive 
-                                    ? "text-red-600" 
-                                    : "text-gray-500 hover:text-gray-700"
-                            }`}
-                        >
-                            {item.icon && (
-                                <span className="text-xl">{item.icon}</span>
-                            )}
-                            
-                            <span className={`text-xs ${
-                                item.icon ? "mt-0.5" : "text-sm font-medium"
-                            } ${
-                                isActive ? "font-semibold" : "font-medium"
-                            }`}>
-                                {item.label}
-                            </span>
-                            
-                            {isActive && (
-                                <div className="absolute -top-0.5 left-1/2 transform -translate-x-1/2 w-6 h-0.5 bg-red-600 rounded-full" />
-                            )}
-                        </button>
-                    );
-                })}
-            </div>
-        </nav>
-    );
+      <button
+        type="button"
+        onClick={onOpenSettings}
+        aria-label="Open settings"
+        className="flex flex-col items-center justify-center gap-0.5 px-5 py-1.5 rounded-xl min-w-[84px] min-h-[44px] cursor-pointer"
+        style={{ color: "var(--text-secondary)" }}
+      >
+        <Settings className="w-4 h-4" />
+        <span className="text-[10px] font-medium">Settings</span>
+      </button>
+    </nav>
+  );
 }
 
 export default MobileNav;

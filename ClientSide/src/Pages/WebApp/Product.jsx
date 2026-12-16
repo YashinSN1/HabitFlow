@@ -1,29 +1,55 @@
+import { useState } from "react";
+import { Outlet, useNavigate } from "react-router-dom";
+import api from "../../api/api";
 import ProductNavbar from "./Navbar.jsx";
-import Sidebar from "./Sidebar.jsx";
-import React from "react";
-import { Outlet } from "react-router-dom";
 import MobileNav from "./MobileNav.jsx";
-import Hero from "./Hero.jsx";
+import SettingsDrawer from "./SettingsDrawer.jsx";
+import { demoStorage } from "../../utils/demoStorage.js";
 
-function Product() {
-  let [ismenuclicked, setIsMenuClicked] = React.useState(false);
+function Product({ theme, toggleTheme }) {
+  const navigate = useNavigate();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [demoMode, setDemoMode] = useState(() => demoStorage.isEnabled());
 
-  function handleMenuClick() {
-    setIsMenuClicked(!ismenuclicked);
-  }
+  const handleLogout = async () => {
+    try {
+      await api.post("/api/logout", {}, { withCredentials: true });
+    } catch {
+      
+    }
+    navigate("/auth/login", { replace: true });
+  };
+
+  const handleLoadDemo = () => {
+    demoStorage.seed();
+    setDemoMode(true);
+  };
+
+  const handleExitDemo = () => {
+    demoStorage.clear();
+    setDemoMode(false);
+  };
+
   return (
-    <div className="h-full w-full flex flex-col">
-      <ProductNavbar handleMenuClick={handleMenuClick} />
+    <div className="min-h-dvh flex flex-col">
+      <ProductNavbar onOpenSettings={() => setSettingsOpen(true)} />
 
-      <div className="flex w-full h-full overflow-auto relative">
-        <Sidebar MenuClicked={ismenuclicked} />
+      <main className="flex-1 w-full max-w-3xl mx-auto px-4 pt-6 pb-24 sm:py-8">
+        <Outlet context={{ demoMode, handleExitDemo }} />
+      </main>
 
-        <div className="flex-1 lg:overflow-hidden overflow-y-auto h-full w-full pb-20">
-         <Outlet />
-        </div>
-      </div>
+      <MobileNav onOpenSettings={() => setSettingsOpen(true)} />
 
-      <MobileNav />
+      <SettingsDrawer
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        theme={theme}
+        toggleTheme={toggleTheme}
+        demoMode={demoMode}
+        onLoadDemo={handleLoadDemo}
+        onExitDemo={handleExitDemo}
+        onLogout={handleLogout}
+      />
     </div>
   );
 }
