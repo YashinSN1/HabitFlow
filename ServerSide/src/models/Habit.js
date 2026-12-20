@@ -8,44 +8,41 @@ const HabitSchema = new mongoose.Schema(
       required: true,
     },
     title: { type: String, required: true },
-    description: { type: String, default: "" },
-
-    category: {
-      icon: { type: String, default: "" },
-      name: { type: String, default: "" },
-    },
-
-    frequency: {
-      frequencyType: {
-        type: String,
-        enum: ["Daily", "Weekly", "Monthly", ""],
-        default: "Daily",
-      },
-      days: { type: [String], default: [] },
-      months: {
-        DaysInMonths: { type: [Number], default: [] },
-      },
-    },
 
     duration: {
       value: {
         type: Number,
-        default: 2,
-        required: true,
+        default: 20,
       },
       unit: {
         type: String,
-        enum: ["minutes", "hours", "seconds"],
+        enum: ["minutes", "hours"],
         default: "minutes",
-        required: true,
       },
     },
 
+    frequency: {
+      Daily: {
+        default: { type: Boolean, default: true },
+      },
+      SpecificDays: {
+        default: { type: Boolean, default: false },
+        days: { type: [String], default: [] },
+      },
+      WeeklyGoal: {
+        default: { type: Boolean, default: false },
+        timesPerWeek: { type: Number, default: null },
+      },
+      MonthlyGoal: {
+        default: { type: Boolean, default: false },
+        timesPerMonth: { type: Number, default: null },
+      },
+    },
     habitType: {
       type: String,
       enum: [
-        "Non Time Bound",
-        "Time Bound"
+        "Quick Action",
+        "Time Based"
       ]
     }
     ,

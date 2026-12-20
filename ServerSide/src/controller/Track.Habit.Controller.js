@@ -281,7 +281,7 @@ export const UpdateHabitTrackingRecord = async (req, res) => {
       await createdTrackRecord.save();
     }
 
-    const UpdatedTrackRecord = await HabitTracking.findOneAndUpdate(
+    await HabitTracking.findOneAndUpdate(
       {
         userId,
         habitId,

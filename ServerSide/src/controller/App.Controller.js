@@ -1,4 +1,3 @@
-import { request } from "express";
 import User from "../models/User.js";
 
 export const AppController = async (req, res) => {

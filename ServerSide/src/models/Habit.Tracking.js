@@ -41,8 +41,8 @@ const HabitEventSchema = new mongoose.Schema(
         habitType: {
             type: String,
             enum: [
-                "Non Time Bound",
-                "Time Bound"
+                "Quick Action",
+                "Time Based"
             ],
             required: true,
         },

@@ -13,7 +13,7 @@ router.post(
     '/app/newhabit',
     AuthorizeUser,
     ValidateSchema((req) => {
-        return req.body.habitType === "Time Bound"
+        return req.body.habitType === "Time Based"
             ? HabitTimeSchema
             : HabitSchema;
     }),
@@ -25,7 +25,7 @@ router.patch(
     '/app/habits/:habitId',
     AuthorizeUser,
     ValidateSchema((req) => {
-        return req.body.habitType === "Time Bound"
+        return req.body.habitType === "Time Based"
             ? HabitTimeSchema
             : HabitSchema;
     }),

@@ -3,25 +3,29 @@ import Joi from 'joi';
 const HabitTimeSchema = Joi.object({
     title: Joi.string().required(),
     description: Joi.string().allow('', null).optional(),
-
-    category: Joi.object({
-        icon: Joi.string().allow('', null).optional(),
-        name: Joi.string().allow('', null).optional(),
-    }).optional(),
-
+    habitType: Joi.string().valid('Quick Action', 'Time Based').required(),
     frequency: Joi.object({
-        frequencyType: Joi.string().valid('Daily', 'Weekly', 'Monthly', '').default('Daily'),
-        days: Joi.array().items(Joi.string()).default([]),
-        months: Joi.object({
-            DaysInMonths: Joi.array().items(Joi.number()).default([]),
+        Daily: Joi.object({
+            default: Joi.boolean().default(true).optional(),
         }).optional(),
+        SpecificDays: Joi.object({
+            default: Joi.boolean().default(false).optional(),
+            days: Joi.array().items(Joi.string().valid('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun')).default([]).required(),
+        }).required(),
+        WeeklyGoal: Joi.object({
+            default: Joi.boolean().default(false).optional(),
+            timesPerWeek: Joi.number().integer().min(1).max(7).allow(null).optional(),
+        }).required(),
+        MonthlyGoal: Joi.object({
+            default: Joi.boolean().default(false).optional(),
+            timesPerMonth: Joi.number().integer().min(1).max(31).allow(null).optional(),
+        }).required(),
     }).required(),
-    habitType: Joi.string().valid('Non Time Bound', 'Time Bound').required(),
     duration: Joi.object({
-        value: Joi.number().default(2).required(),
+        value: Joi.number().default(20).required(),
 
         unit: Joi.string()
-            .valid('minutes', 'hours', 'seconds')
+            .valid('minutes', 'hours',)
             .default('minutes')
             .required(),
     }).required(),

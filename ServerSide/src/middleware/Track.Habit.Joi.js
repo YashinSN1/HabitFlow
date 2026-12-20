@@ -8,15 +8,15 @@ const TrackHabitData = Joi.object({
   type: Joi.string().valid("create", "log").required(),
 
   notes: Joi.string().max(500).allow("", null).default(""),
-  habitType: Joi.string().valid('Non Time Bound', 'Time Bound').required(),
+  habitType: Joi.string().valid('Quick Action', 'Time Based').required(),
   duration: Joi.object({
-    value: Joi.number().default(2).required(),
+    value: Joi.number().default(20).optional(),
 
     unit: Joi.string()
       .valid('minutes', 'hours', 'seconds')
       .default('minutes')
-      .required(),
-  }).required(),
+      .optional(),
+  }).optional(),
   logReason: Joi.string().max(200).allow("", null).default(""),
 });
 

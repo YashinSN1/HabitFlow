@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2, X } from "lucide-react";
-
+import Frequency from "./Frequency";
 const DAILY_PRESETS = [
   { label: "20m / day", minutes: 20 },
   { label: "30m / day", minutes: 30 },
@@ -30,7 +30,6 @@ function Habit({
   const [step, setStep] = useState(1);
   const [customDaily, setCustomDaily] = useState("");
   const [newCueDraft, setNewCueDraft] = useState("");
-
   useEffect(() => {
     if (CurrentMode === "Create") {
       setStep(1);
@@ -47,7 +46,7 @@ function Habit({
   const setDailyMinutes = (mins) => {
     SetHabitData((prev) => ({
       ...prev,
-      habitType: "Time Bound",
+      habitType: "Time Based",
       duration: { value: Math.max(20, mins), unit: "minutes" },
     }));
   };
@@ -107,15 +106,76 @@ function Habit({
           </div>
 
           <div className="p-6 sm:p-7 space-y-5">
+           
+
             {step === 1 && (
               <div className="space-y-4">
                 <div className="space-y-1">
-                  <h2 className="text-lg font-semibold">
+                  <h2 className="text-md font-semibold">
                     What are you building, and what&rsquo;s your daily commitment?
                   </h2>
                   <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
                     Set a clear daily target so your progress bar tracks today&rsquo;s focus cleanly.
                   </p>
+                </div>
+
+                <div className="w-full flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => SetHabitData((prev) => ({ ...prev, habitType: "Time Based" }))}
+                    className="py-2 px-3 flex flex-col w-full border rounded-xl text-left transition-colors cursor-pointer"
+                    style={{
+                      backgroundColor:
+                        HabitData.habitType === "Time Based"
+                          ? "var(--accent-sage-soft)"
+                          : "var(--bg-elevated)",
+                      borderColor:
+                        HabitData.habitType === "Time Based"
+                          ? "var(--accent-sage)"
+                          : "var(--border-subtle)",
+                    }}
+                  >
+                    <h3
+                      className="text-[12px] md:text-sm font-semibold"
+                      style={{
+                        color:
+                          HabitData.habitType === "Time Based"
+                            ? "var(--accent-sage)"
+                            : "var(--text-primary)",
+                      }}
+                    >
+                      Time-Based
+                    </h3>
+                    <span className="text-[8px] md:text-xs opacity-75">Pomdoro Focus(25m)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => SetHabitData((prev) => ({ ...prev, habitType: "Quick Action" }))}
+                    className="py-2 px-3 flex flex-col w-full border rounded-xl text-left transition-colors cursor-pointer"
+                    style={{
+                      backgroundColor:
+                        HabitData.habitType === "Quick Action"
+                          ? "var(--accent-sage-soft)"
+                          : "var(--bg-elevated)",
+                      borderColor:
+                        HabitData.habitType === "Quick Action"
+                          ? "var(--accent-sage)"
+                          : "var(--border-subtle)",
+                    }}
+                  >
+                    <h3
+                      className="text-[12px] md:text-sm font-semibold"
+                      style={{
+                        color:
+                          HabitData.habitType === "Quick Action"
+                            ? "var(--accent-sage)"
+                            : "var(--text-primary)",
+                      }}
+                    >
+                      Quick Actions
+                    </h3>
+                    <span className="text-[8px] md:text-xs opacity-75">cue + Check-Ins</span>
+                  </button>
                 </div>
 
                 <input
@@ -136,7 +196,7 @@ function Habit({
                   style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
                 />
 
-                <div className="space-y-2">
+                <div className={`space-y-2 ${HabitData.habitType === "Time Based" ? "block" : "hidden"}`}>
                   <span className="block text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
                     Daily commitment (min 20m)
                   </span>
@@ -144,7 +204,7 @@ function Habit({
                     {DAILY_PRESETS.map((p) => (
                       <button
                         key={p.minutes}
-                        type="button"
+                        type="button" 
                         onClick={() => {
                           setDailyMinutes(p.minutes);
                           setCustomDaily("");
@@ -184,6 +244,8 @@ function Habit({
                     />
                   </div>
                 </div>
+
+                <Frequency HabitData={HabitData} SetHabitData={SetHabitData} />
 
                 <div className="flex justify-end pt-2">
                   <button
@@ -536,7 +598,7 @@ function Habit({
             >
               {IsCreateOrEdit ? "Saving..." : "Save Changes"}
             </button>
-          </div>
+          </div>    
         </form>
       </div>
     </div>

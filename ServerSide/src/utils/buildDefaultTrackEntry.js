@@ -13,4 +13,3 @@ export const buildDefaultTrackEntry = (habit, date, userId) => ({
     notes: "",
     logReason: "",
 });
-;

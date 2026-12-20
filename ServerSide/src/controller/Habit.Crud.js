@@ -26,7 +26,7 @@ export const CreateHabit = async (req, res) => {
       });
     }
 
-    const { title, description, category, frequency, reminder, priority, habitType, duration, cueText, extraCues, isCuePermanent } = req.body;
+    const { title, description, frequency, reminder, priority, habitType, duration, cueText, extraCues, isCuePermanent } = req.body;
 
     if (!title) {
       return res.status(400).json({
@@ -34,14 +34,6 @@ export const CreateHabit = async (req, res) => {
         message: "Title is required",
         errorReference: "MISSING_TITLE",
         details: "Habit title is required but was not provided",
-      });
-    }
-    if (!frequency) {
-      return res.status(400).json({
-        success: false,
-        message: "Frequency is required",
-        errorReference: "MISSING_FREQUENCY",
-        details: "Habit frequency is required but was not provided",
       });
     }
     if (!habitType) {
@@ -53,12 +45,12 @@ export const CreateHabit = async (req, res) => {
       });
     }
 
-    if (habitType === "Time Bound" && !duration) {
+    if (habitType === "Time Based" && !duration) {
       return res.status(400).json({
         success: false,
-        message: "Duration is required for Time Bound habits",
+        message: "Duration is required for Time Based habits",
         errorReference: "MISSING_DURATION",
-        details: "Habit duration is required for Time Bound habits but was not provided",
+        details: "Habit duration is required for Time Based habits but was not provided",
       });
     }
 
@@ -66,7 +58,6 @@ export const CreateHabit = async (req, res) => {
       user_id,
       title,
       description,
-      category,
       frequency,
       reminder,
       priority,

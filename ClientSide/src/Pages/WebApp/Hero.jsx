@@ -17,6 +17,15 @@ function getHabitCues(habit) {
   return list;
 }
 
+function getDefaultFrequency() {
+  return {
+    Daily: { default: true },
+    SpecificDays: { default: false, days: [] },
+    WeeklyGoal: { default: false, timesPerWeek: null },
+    MonthlyGoal: { default: false, timesPerMonth: null },
+  };
+}
+
 function Hero() {
   const { demoMode, handleExitDemo } = useOutletContext() || {
     demoMode: false,
@@ -39,19 +48,14 @@ function Hero() {
   const [cueDrafts, setCueDrafts] = useState({});
 
   const [HabitData, SetHabitData] = useState({
-    HabitId: "",
     title: "",
     description: "",
     priority: "growth",
     cueText: "",
     extraCues: [],
     isCuePermanent: true,
-    frequency: {
-      frequencyType: "Daily",
-      days: [],
-      months: { DaysInMonths: [] },
-    },
-    habitType: "Time Bound",
+    habitType: "Time Based",
+    frequency: getDefaultFrequency(),
     duration: { value: 30, unit: "minutes" },
     reminder: false,
   });
@@ -155,19 +159,14 @@ function Hero() {
 
   const ResetHabitData = () => {
     SetHabitData({
-      HabitId: "",
       title: "",
       description: "",
       priority: "growth",
       cueText: "",
       extraCues: [],
       isCuePermanent: true,
-      frequency: {
-        frequencyType: "Daily",
-        days: [],
-        months: { DaysInMonths: [] },
-      },
-      habitType: "Time Bound",
+      habitType: "Time Based",
+      frequency: getDefaultFrequency(),
       duration: { value: 30, unit: "minutes" },
       reminder: false,
     });
@@ -190,6 +189,7 @@ function Hero() {
         extraCues: Array.isArray(getHabit.extraCues) ? getHabit.extraCues : [],
         isCuePermanent: getHabit.isCuePermanent !== false,
         duration: getHabit.duration || { value: 30, unit: "minutes" },
+        frequency: getHabit.frequency || getDefaultFrequency(),
       });
       SetHabitMode("Edit");
     }
@@ -217,7 +217,7 @@ function Hero() {
       date: selectedDay,
       timezone,
       type: "log",
-      habitType: habitItem.habitType || "Time Bound",
+      habitType: habitItem.habitType || "Time Based",
       duration: habitItem.duration || { value: 30, unit: "minutes" },
     };
 
@@ -253,7 +253,7 @@ function Hero() {
           date: todayIso,
           type: "log",
           status,
-          habitType: habitPayload.habitType || "Time Bound",
+          habitType: habitPayload.habitType || "Time Based",
           duration: habitPayload.duration || { value: 30, unit: "minutes" },
         },
         { headers: { "Content-Type": "application/json" } }
@@ -278,6 +278,7 @@ function Hero() {
       return;
     }
 
+    const habitType = HabitData.habitType || "Time Based";
     const habitPayload = {
       title: HabitData.title.trim(),
       description: HabitData.description || "",
@@ -285,13 +286,15 @@ function Hero() {
       cueText: (HabitData.cueText || "").trim(),
       extraCues: Array.isArray(HabitData.extraCues) ? HabitData.extraCues : [],
       isCuePermanent: HabitData.isCuePermanent !== false,
-      frequency: { frequencyType: "Daily", days: [], months: { DaysInMonths: [] } },
-      habitType: "Time Bound",
+      habitType,
+      frequency: HabitData.frequency || getDefaultFrequency(),
       reminder: false,
-      duration: {
-        value: Math.max(20, Number(HabitData.duration?.value) || 30),
-        unit: "minutes",
-      },
+      ...(habitType === "Time Based" && {
+        duration: {
+          value: Math.max(20, Number(HabitData.duration?.value) || 30),
+          unit: "minutes",
+        },
+      }),
     };
 
     if (demoMode) {
@@ -330,6 +333,7 @@ function Hero() {
   const editHabit = async () => {
     if (!HabitId) return;
 
+    const habitType = HabitData.habitType || "Time Based";
     const payload = {
       title: HabitData.title.trim(),
       description: HabitData.description || "",
@@ -337,13 +341,15 @@ function Hero() {
       cueText: (HabitData.cueText || "").trim(),
       extraCues: Array.isArray(HabitData.extraCues) ? HabitData.extraCues : [],
       isCuePermanent: HabitData.isCuePermanent !== false,
-      frequency: HabitData.frequency || { frequencyType: "Daily", days: [], months: { DaysInMonths: [] } },
-      habitType: "Time Bound",
+      habitType,
+      frequency: HabitData.frequency || getDefaultFrequency(),
       reminder: false,
-      duration: {
-        value: Math.max(20, Number(HabitData.duration?.value) || 30),
-        unit: "minutes",
-      },
+      ...(habitType === "Time Based" && {
+        duration: {
+          value: Math.max(20, Number(HabitData.duration?.value) || 30),
+          unit: "minutes",
+        },
+      }),
     };
 
     if (demoMode) {
@@ -414,8 +420,8 @@ function Hero() {
         cueText: nextCue.trim(),
         extraCues: habit.extraCues || [],
         isCuePermanent: habit.isCuePermanent !== false,
-        frequency: habit.frequency || { frequencyType: "Daily", days: [], months: { DaysInMonths: [] } },
-        habitType: "Time Bound",
+        frequency: habit.frequency || getDefaultFrequency(),
+        habitType: habit.habitType || "Time Based",
         duration: habit.duration || { value: 30, unit: "minutes" },
       });
       SetAllHabits((prev) =>

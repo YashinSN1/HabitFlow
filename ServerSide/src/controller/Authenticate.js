@@ -19,7 +19,7 @@ export const RegisterUser = async (req, res) => {
         }
 
         const CreateUser = new User({ name, email, password });
-        const SaveUser = await CreateUser.save();
+        await CreateUser.save();
 
         res.status(201).json({
             success: true,
